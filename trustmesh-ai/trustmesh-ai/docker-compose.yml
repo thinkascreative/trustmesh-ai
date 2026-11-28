@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16.6
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-trustmesh}
+      POSTGRES_USER: ${POSTGRES_USER:-trustmesh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-local-password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-trustmesh} -d ${POSTGRES_DB:-trustmesh}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+  api:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-trustmesh}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-trustmesh}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-change-this-local-password}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports: ["8080:8080"]
+    networks: [internal]
+  frontend:
+    build: ./frontend
+    depends_on: [api]
+    ports: ["5173:80"]
+    networks: [internal]
+  ai-service:
+    build: ./ai-service
+    ports: ["8000:8000"]
+    networks: [internal]
+volumes:
+  postgres_data:
+networks:
+  internal:
+    driver: bridge
